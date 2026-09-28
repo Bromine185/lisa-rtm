@@ -1,0 +1,26 @@
+{
+ "_meta": {
+  "what": "Published 12 kHz -> 48 kHz VCTK numbers, copied from the papers named per row, for fast/datasheet.py section 10. Every number here was typed from a paper; the datasheet says so wherever it prints one.",
+  "split": "NU-Wave 2 / FLowHigh: VCTK 0.92, 100 train speakers, test = p360 p361 p362 p363 p364 p374 p376 s5 (FLowHigh issue #3)",
+  "input": "FLowHigh eval: order-8 Chebyshev Type I low-pass, 0.05 dB ripple, sosfiltfilt, then scipy resample_poly (FLowHigh Sec. IV-A; issue #3)",
+  "lsd": "FLowHigh cites NU-Wave 2 / NVSR for LSD and prints no formula; NU-Wave 2 for_test.py: STFT 2048/512, log10|X|^2, sqrt of the frequency mean, mean over frames; LSD-HF / LSD-LF split at the input Nyquist bin. Decades of power.",
+  "visqol": "FLowHigh does not state the ViSQOL mode; its GT-resynthesis row (4.67) matches audio mode's ceiling, not speech mode's (~4.5).",
+  "sources": {
+   "FLowHigh": "Yun, Kim, Lee, arXiv 2501.04926 (ICASSP 2025), Table I and II; https://arxiv.org/html/2501.04926",
+   "FLowHigh issue #3": "https://github.com/jjunak-yun/FLowHigh_code/issues/3",
+   "NU-Wave 2 for_test.py": "https://github.com/maum-ai/nuwave2/blob/master/for_test.py"
+  }
+ },
+ "rows": [
+  {"name": "FLowHigh", "lsd": 0.75, "lsd_lf": 0.24, "lsd_hf": 0.86, "visqol": 3.61, "params_M": 35.4, "vocoder": "BigVGAN 48 kHz (56 MB checkpoint, params not reported)", "rtf": 0.1769, "rtf_note": "hardware not stated", "measured_by": "FLowHigh authors", "source": "FLowHigh Table I / II"},
+  {"name": "FLowHigh w/o post-processing", "lsd": 0.80, "lsd_lf": 0.62, "lsd_hf": 0.86, "visqol": 3.61, "measured_by": "FLowHigh authors", "source": "FLowHigh Table I"},
+  {"name": "GT mel -> BigVGAN (their floor)", "lsd": 0.71, "lsd_lf": 0.66, "lsd_hf": 0.76, "visqol": 4.67, "measured_by": "FLowHigh authors", "source": "FLowHigh Table I"},
+  {"name": "GT mel -> BigVGAN w/ post-processing", "lsd": 0.66, "lsd_lf": 0.23, "lsd_hf": 0.74, "visqol": 4.69, "measured_by": "FLowHigh authors", "source": "FLowHigh Table I"},
+  {"name": "Fre-painter", "lsd": 0.83, "lsd_lf": 0.39, "lsd_hf": 0.93, "visqol": 3.35, "measured_by": "FLowHigh authors", "source": "FLowHigh Table I"},
+  {"name": "NVSR (44.1 kHz target)", "lsd": 0.95, "lsd_lf": 0.49, "lsd_hf": 1.07, "visqol": 3.12, "measured_by": "FLowHigh authors", "source": "FLowHigh Table I"},
+  {"name": "NU-Wave 2 (100 steps)", "lsd": 0.95, "lsd_lf": 0.36, "lsd_hf": 1.07, "visqol": 2.70, "measured_by": "FLowHigh authors", "source": "FLowHigh Table I"},
+  {"name": "mdctGAN", "lsd": 0.98, "lsd_lf": 0.31, "lsd_hf": 1.11, "visqol": 2.59, "measured_by": "FLowHigh authors", "source": "FLowHigh Table I"},
+  {"name": "UDM+", "lsd": 1.08, "lsd_lf": 0.14, "lsd_hf": 1.23, "visqol": 2.51, "measured_by": "FLowHigh authors", "source": "FLowHigh Table I"},
+  {"name": "AudioSR (44.1 kHz target)", "lsd": 1.24, "lsd_lf": 0.47, "lsd_hf": 1.42, "visqol": 2.36, "measured_by": "FLowHigh authors", "source": "FLowHigh Table I"}
+ ]
+}

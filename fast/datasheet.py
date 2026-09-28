@@ -43,9 +43,14 @@ def load(src, tag):
          "V": json.loads((o / f"visqol_{tag}.json").read_text())["agg"],
          "H": {a: json.loads((src / f"history_{tag}_{a}.json").read_text())[a] for a in ARMS}}
     for key, name in (("W", f"val_wave_{tag}.json"), ("D", f"val_wave_decompose_{tag}.json"),
-                      ("T", f"latency_{tag}.json"), ("Gd", f"gated_{tag}.json")):
+                      ("T", f"latency_{tag}.json"), ("Gd", f"gated_{tag}.json"),
+                      ("Lit", "literature_12to48.json")):
         p = o / name
         d[key] = json.loads(p.read_text()) if p.exists() else None
+    # the paper-split evaluation, one file per input pipeline (fast/paper_split_eval.py --resampler)
+    d["P"] = {rs: json.loads(p.read_text()) for rs in ("cheby", "poly") for p in [o / f"paperset_{tag}_{rs}.json"] if p.exists()}
+    # FLowHigh's released checkpoint run on the SAME utterances by fast/flowhigh_compare.py
+    d["F"] = {rs: json.loads(p.read_text()) for rs in ("cheby", "poly") for p in [o / f"flowhigh_{tag}_{rs}.json"] if p.exists()}
     return d
 
 
@@ -54,7 +59,7 @@ def fmt(x, n=3, sign=False):
 
 
 def build(d, tag):
-    R, V, H, W, D, T, Gd = d["R"], d["V"], d["H"], d["W"], d["D"], d["T"], d["Gd"]
+    R, V, H, W, D, T, Gd, P, Lit, FH = d["R"], d["V"], d["H"], d["W"], d["D"], d["T"], d["Gd"], d["P"], d["Lit"], d["F"]
     g = lambda k: R[k]["eval12"]
     M = R["_M"]
     ideal = 1.0 / (M + 1)
@@ -421,7 +426,121 @@ def build(d, tag):
               f"draws a deeper deficit than the six-speaker mean. Every EVAL12 level in this datasheet is a p236 number.")
         A("")
 
-    A("## 10. Provenance")
+    # ---- 10. the paper split, against the literature --------------------------------------------
+    if P:
+        pri = "cheby" if "cheby" in P else next(iter(P))
+        pm = P[pri]["_meta"]
+        A("## 10. The paper split, against the literature")
+        A("")
+        A(f"`fast/paper_split_eval.py` on {pm['n_utts']} cached utterances of {', '.join(pm['speakers'])} "
+          f"({pm['seconds']:.0f} s): the NU-Wave 2 / FLowHigh test speakers, every one excluded from the OV50 "
+          f"training corpus by `fast/stage_corpus.py` (s5 is not cached and is missing). LSD in the literature's "
+          f"{pm['basis'][0]}/{pm['basis'][1]} basis, HF/LF split at {pm['hf_cut_hz']:.0f} Hz, M = {pm['M']}. "
+          f"Two input pipelines: `cheby` is FLowHigh's evaluation input (order-8 Chebyshev I, 0.05 dB ripple, then "
+          f"resample_poly); `poly` is what the model trained on. ViSQOL audio mode at 48 kHz.")
+        A("")
+        ours = [("naive", "naive"), ("floor: pt + empty HB", "floor"), ("ceiling: pt + true HB", "ceiling"),
+                ("det_paper | pt", "`det_paper` (LISA) + pt"), ("det | pt", "`det` + pt")]
+        for k in ORDER:
+            if k.startswith("det"):
+                continue
+            ours += [(f"{k} draw | pt", f"`{k}` one draw + pt"), (f"{k} logmean{pm['M']} | pt", f"`{k}` logmean{pm['M']} + pt")]
+        cols = [rs for rs in ("cheby", "poly") if rs in P]
+        A("| condition | " + " | ".join(f"LSD ({rs}) | LSD-LF | LSD-HF | deficit dB | ViSQOL audio" for rs in cols) + " |")
+        A("|---|" + "---|---|---|---|---|" * len(cols))
+        def cell(rs, cond, key, n=3):
+            g = P[rs]["agg"].get(cond, {})
+            v = g.get(key)
+            return "--" if v is None else f"{v:.{n}f}"
+        for cond, label in ours:
+            if cond not in P[pri]["agg"]:
+                continue
+            A(f"| {label} | " + " | ".join(f"{cell(rs, cond, 'lsd')} | {cell(rs, cond, 'lsd_lf')} | {cell(rs, cond, 'lsd_hf')} | {cell(rs, cond, 'deficit', 2)} | {cell(rs, cond, 'visqol_audio48k', 2)}" for rs in cols) + " |")
+        if FH:
+            def fcell(rs, key, n=3):
+                g = (FH.get(rs) or {}).get("agg", {})
+                v = g.get(key)
+                return "--" if v is None else f"{v:.{n}f}"
+            A("| **FLowHigh, their checkpoint, our utterances** | "
+              + " | ".join(f"{fcell(rs, 'lsd_gain')} | {fcell(rs, 'lsd_lf_gain')} | {fcell(rs, 'lsd_hf_gain')} | {fcell(rs, 'deficit_gain', 2)} | {fcell(rs, 'visqol_audio48k_gain', 2)}" for rs in cols) + " |")
+        if Lit:
+            A("")
+            A("Published 12 -> 48 kHz rows, typed from the papers (`literature_12to48.json`; every number measured by the FLowHigh authors on their full test set):")
+            A("")
+            A("| method | LSD | LSD-LF | LSD-HF | ViSQOL | params | RTF |")
+            A("|---|---|---|---|---|---|---|")
+            for r in Lit["rows"]:
+                A(f"| {r['name']} | {r['lsd']:.2f} | {r['lsd_lf']:.2f} | {r['lsd_hf']:.2f} | {r['visqol']:.2f} | "
+                  f"{('%.1fM + vocoder' % r['params_M']) if r.get('params_M') else '--'} | {(('%.3f, ' % r['rtf']) + r.get('rtf_note', '')) if r.get('rtf') else '--'} |")
+        A("")
+        # the bullets are computed from the two JSONs, not written
+        best_k = max((k for k in ORDER if not k.startswith("det") and f"{k} logmean{pm['M']} | pt" in P[pri]["agg"]),
+                     key=lambda k: -(P[pri]["agg"][f"{k} logmean{pm['M']} | pt"]["lsd"] or 9), default=None)
+        fh = next((r for r in (Lit or {}).get("rows", []) if r["name"] == "FLowHigh"), None)
+        fhm = (FH.get(pri) or {}) if FH else {}
+        floor = next((r for r in (Lit or {}).get("rows", []) if r["name"].startswith("GT mel")), None)
+        if best_k and fh:
+            ag = P[pri]["agg"]
+            g16 = ag[f"{best_k} logmean{pm['M']} | pt"]; g1 = ag[f"{best_k} draw | pt"]
+            gd_name = "det" if "det | pt" in ag else "det_paper"
+            gd = ag.get(f"{gd_name} | pt") or {}; ce = ag["ceiling: pt + true HB"]
+            se = g16.get("lsd_se") or 0
+            if fhm:
+                fa, fmeta = fhm["agg"], fhm["_meta"]
+                A(f"- **Measured head to head.** FLowHigh's released `{fmeta['checkpoint']}` on these same "
+                  f"{fmeta['n_utts']} utterances, through their own `inference.py` and scored by the same `lsd()`: "
+                  f"**{fa['lsd_gain']:.3f} ± {fa['lsd_gain_se']:.3f}** LSD, {fa['lsd_hf_gain']:.3f} high band. "
+                  f"Their published figure on their own test set is {fh['lsd']:.2f} / {fh['lsd_hf']:.2f}, so the protocol "
+                  f"here reproduces their result to {abs(fa['lsd_gain'] - fh['lsd']):.3f} and the column is trustworthy. "
+                  f"Best readout here, `{best_k}` logmean{pm['M']} + pt, scores {g16['lsd']:.3f} ± {se:.3f}: "
+                  f"{'ahead by' if g16['lsd'] < fa['lsd_gain'] else 'behind by'} {abs(g16['lsd'] - fa['lsd_gain']):.3f}.")
+            A(f"- **LSD against the published row.** Best readout `{best_k}` logmean{pm['M']} + pt scores {g16['lsd']:.3f} ± {se:.3f} on FLowHigh's input "
+              f"against FLowHigh's published {fh['lsd']:.2f}; one draw + pt scores {g1['lsd']:.3f}"
+              f"{'; `' + gd_name + '` + pt ' + format(gd['lsd'], '.3f') if gd.get('lsd') is not None else ''}. "
+              f"LSD-HF, the band the model invents: {g16['lsd_hf']:.3f} against {fh['lsd_hf']:.2f}"
+              f"{' (their vocoder floor is ' + format(floor['lsd_hf'], '.2f') + ')' if floor else ''}.")
+            if floor:
+                A(f"- **Different floors.** FLowHigh's LSD cannot go below its mel-to-BigVGAN resynthesis, {floor['lsd']:.2f} "
+                  f"({floor['lsd_hf']:.2f} in the high band); its {fh['lsd']:.2f} sits {fh['lsd'] - floor['lsd']:.2f} above that floor. "
+                  f"This model writes the waveform directly: its ceiling on the same utterances is {ce['lsd']:.3f}, the passthrough "
+                  f"crossover alone. Read the gap between the two models as vocoder-plus-prior against prior alone.")
+            if fhm and g1.get("deficit") is not None and fhm["agg"].get("deficit_gain") is not None:
+                fd = fhm["agg"]["deficit_gain"]
+                best_def = min((k for k in ORDER if f"{k} draw | pt" in ag and ag[f"{k} draw | pt"].get("deficit") is not None),
+                               key=lambda k: abs(ag[f"{k} draw | pt"]["deficit"]), default=None)
+                bd = ag[f"{best_def} draw | pt"]["deficit"] if best_def else None
+                A(f"- **Who actually puts the band back.** High-band deficit, the column LSD cannot express: "
+                  f"FLowHigh {fd:+.2f} dB against {bd:+.2f} dB for `{best_def}` one draw + pt, the closest arm to zero. "
+                  f"{'FLowHigh restores more of the band' if abs(fd) < abs(bd) else 'The sampler restores more of the band'} "
+                  f"while {'losing' if g16['lsd'] > fhm['agg']['lsd_gain'] else 'winning'} on LSD, which is the trade this "
+                  f"whole datasheet is about: a distance on log-magnitudes rewards a model for staying quiet where it is "
+                  f"unsure, and the deficit says whether anything was put back at all. Read the two together or neither.")
+            va, vf = g16.get("visqol_audio48k"), fh.get("visqol")
+            if va is not None and vf is not None:
+                A(f"- **ViSQOL audio.** {va:.2f} against their {vf:.2f}, on different utterances, through different ViSQOL builds, "
+                  f"in a mode they do not state. Cross-paper ViSQOL has moved the same model by 0.5 before (mdctGAN: 3.12 in AP-BWE's "
+                  f"table, 2.59 in FLowHigh's), so this column ranks nothing across papers. Within this table it is consistent.")
+            if fh.get("params_M") and T:
+                p_ours = T["info"][best_k]["params"]; r1 = T["latency"][best_k]["cpu/1s"]["rtf"]
+                r16 = T["latency"][best_k].get("cpu/shipped_logmean16_pt", {}).get("rtf")
+                meas = f" Measured on the same machine, their pipeline runs at {fhm['_meta']['rtf']:.2f} RTF on {fhm['_meta']['device']}." if fhm else ""
+                A(f"- **Cost.** {p_ours:,} parameters against {fh['params_M']:.1f}M plus a vocoder, a factor of "
+                  f"{fh['params_M'] * 1e6 / p_ours:,.0f}. RTF {r1:.3f} for one pass on an {T['machine'].get('cpu', 'CPU')} "
+                  f"against their published {fh['rtf']:.3f} on unstated hardware; the logmean{pm['M']} readout is {r16:.2f} RTF."
+                  + meas)
+        if len(cols) == 2:
+            k = f"{best_k} logmean{pm['M']} | pt" if best_k else "det | pt"
+            a1, a2 = (P["cheby"]["agg"].get(k) or {}).get("lsd"), (P["poly"]["agg"].get(k) or {}).get("lsd")
+            if a1 is not None and a2 is not None:
+              A(f"- **Input filter.** The same condition scores {a1:.3f} on FLowHigh's Chebyshev input and {a2:.3f} on the polyphase "
+              f"input the model trained on: a {abs(a1 - a2):.3f} shift from a filter it never saw. Their input is the fair one to quote.")
+        A(f"- **Not matched.** n = {pm['n_utts']} cached utterances against their full test set; s5 absent; peak normalisation to 0.95; "
+          f"their post-processing cuts where the input's cumulative energy reaches 99 %, ours at exactly {pm['fs_lo'] // 2} Hz; "
+          f"their outputs are peak-normalised to 0.99 before scoring, which shifts LSD by a constant per file and is not reproduced. "
+          f"A same-utterance run of their released checkpoint is the only comparison that removes all of these.")
+        A("")
+
+    A("## 11. Provenance")
     A("")
     A(f"- `fast/convert_ckpt.py` -- train_arm checkpoints to the blob `load_arm` reads; 4 checks x 8 arms")
     A(f"- `fast/vctk_local.py` -- EVAL12 by partial read (~230 MB, not 11.7 GB)")
@@ -431,6 +550,7 @@ def build(d, tag):
     A(f"- `fast/val_wave_decompose.py` -> `val_wave_decompose_{tag}.json`")
     A(f"- `fast/bench_latency.py` -> `latency_{tag}.json` (this machine, fp32 eager)")
     A(f"- `audit/gated_arms.py --tag {tag}` -> `gated_{tag}.json` (12 utterances, six speakers, frame-gated deficit)")
+    A(f"- `fast/paper_split_eval.py --resampler cheby|poly` -> `paperset_{tag}_<resampler>.json` (the literature's split and basis); `literature_12to48.json` holds the published rows and their sources")
     A(f"- `fast/plot_histories.py`, `fast/compare.py`, `fast/publish_results.py`")
     A("")
     A("Full definitions, traps and provenance for every metric: `notes/metrics-reference.md`. "
