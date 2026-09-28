@@ -4,7 +4,11 @@ Written 2026-09-21 because the comparison had got hard to hold in one head. Defi
 from the code, not paraphrased. Line references are to the notebook cell that defines them
 (`lisa_rtm.ipynb` code cell 4 unless stated) and to `overnight3/e4_eval.py` / `e5_visqol.py`.
 
-Numbers throughout are the OV50 run on EVAL12 (12 held-out utterances, p236-p238, M = 16 draws).
+Numbers throughout are the OV50 run on EVAL12 (12 held-out utterances, all from speaker p236:
+p236_002 to p236_014, M = 16 draws). EVAL12 is a single speaker, so every paired comparison is
+within-speaker and generalisation across speakers is untested. The set is p236 only because
+`fast/vctk_local.py`'s `test_utts` returns the held-out speakers sorted by speaker then file,
+40 per speaker, and `overnight3/e4_eval.py` takes the first 12.
 
 ---
 

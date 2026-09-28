@@ -205,7 +205,10 @@ the CRPS one: the samplers are credited for spread a deterministic arm structura
 
 ## EVAL12
 
-`overnight3/results_OV50/table_OV50.md`. Two warnings on the columns, both of which have already
+`overnight3/results_OV50/table_OV50.md`. The set is 12 held-out utterances, all from speaker p236
+(p236_002 to p236_014), M = 16 draws. EVAL12 is a single speaker, so every paired comparison is
+within-speaker and generalisation across speakers is untested.
+Two warnings on the columns, both of which have already
 caught someone. LSD is `lsd_db`'s convention -- decades of power, not dB; multiply by 10 for dB, and
 do not put it beside LISA's published numbers without saying so. And the **`LSD` column here is RAW,
 with no baseband passthrough**, where the 16 Sep note reports every condition WITH passthrough. The
