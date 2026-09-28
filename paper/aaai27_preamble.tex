@@ -1,0 +1,54 @@
+% AAAI-27 camera-ready preamble for the student abstract, from the kit's CameraReady2027.tex.
+% Replaces the 28 Sep draft's preamble, which loads the 2013 aaai.sty, the banned `times` package and a 1.5in
+% \titlebox (\setlength is banned; the kit's minimum is 2.25in). Upload aaai2027.sty and aaai2027.bst beside it.
+% Student abstracts are NOT anonymous: the call requires the author's name, affiliation, postal address,
+% phone, URL and e-mail, and every co-author's name and affiliation.
+\documentclass[letterpaper]{article} % DO NOT CHANGE THIS
+\usepackage{aaai2027}  % DO NOT CHANGE THIS
+\usepackage[hyphens]{url}  % DO NOT CHANGE THIS
+\usepackage{graphicx} % DO NOT CHANGE THIS
+\urlstyle{rm} % DO NOT CHANGE THIS
+\def\UrlFont{\rm}  % DO NOT CHANGE THIS
+\usepackage{natbib}  % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\usepackage{caption} % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\frenchspacing  % DO NOT CHANGE THIS
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\pdfinfo{
+/TemplateVersion (2027.1)
+}
+\setcounter{secnumdepth}{0}
+
+\title{The Missing Band Is a Distribution:\\Bandwidth Extension as a Sampling Problem}
+\author{
+    First Last\textsuperscript{\rm 1}
+    % , Co-author Name\textsuperscript{\rm 2}
+}
+\affiliations{
+    \textsuperscript{\rm 1}Department, University\\
+    Street address, City, Postal code, Country\\
+    Phone number, URL\\
+    name@example.org
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+% No citations in the abstract (kit rule): drop the [cite] markers.
+\end{abstract}
+
+% ... body up to the end of \section{Two Pictures} ...
+
+% Table 1 (paper/aaai27_table1.tex) goes HERE, just before \section{What Strains the First}, so it lands at the
+% top of page 2. Not right after the abstract: there it pushes page 1's left column 20pt into the bottom margin.
+% Delete the draft's two table environments; the new table carries both labels, tab:budget and tab:sota.
+
+% \section{What Strains the First} ... rest of the body ...
+
+% References at 9pt are allowed only when the paper is over length, which it is:
+{\small
+\bibliography{refs}}
+% No \bibliographystyle line: aaai2027.sty sets it.
+\end{document}
